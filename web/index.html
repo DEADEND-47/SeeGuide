@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="SeeGuide: Privacy-first phone-camera assistant for blind and low-vision pedestrians.">
+  <title>SeeGuide</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Top App Bar -->
+  <header class="app-header" role="banner">
+    <div class="header-inner">
+      <div class="title-group">
+        <h1 class="app-title">SeeGuide</h1>
+        <span class="app-subtitle">Pedestrian Navigation Aid</span>
+      </div>
+      <div id="connection-status" class="status-indicator" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span class="status-text">Connecting</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Safety Notice Modal (Section 12: First-launch notice) -->
+  <div id="safety-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="safety-title" aria-describedby="safety-desc">
+    <div class="modal-card">
+      <h2 id="safety-title" class="modal-title">Important Safety Notice</h2>
+      <div id="safety-desc" class="modal-body">
+        <p><strong>SeeGuide is a supplementary aid. It NEVER replaces a white cane, guide dog, or human judgment.</strong></p>
+        <p><strong>Explicit Out-of-Scope Hazards:</strong></p>
+        <ul>
+          <li>Stairs, curbs, drop-offs, and potholes (single camera cannot detect negative ground depth)</li>
+          <li>Traffic signals, walk signs, and street-crossing decisions</li>
+          <li>High-speed vehicular traffic collision avoidance</li>
+        </ul>
+        <p>Always use your cane or dog for ground tactile feedback.</p>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-safety-dismiss" class="btn btn-primary" style="width: 100%;">I Understand and Agree</button>
+      </div>
+    </div>
+  </div>
+
+  <main id="main-content" class="main-container" role="main">
+
+    <!-- Primary Announcement Region (Accessible Audio Anchor) -->
+    <section class="announcement-panel" id="feedback-panel" aria-labelledby="announcement-heading">
+      <div class="panel-header">
+        <h2 id="announcement-heading" class="panel-title">Current Agent Feedback</h2>
+        <span id="action-priority-tag" class="priority-label">Monitoring</span>
+      </div>
+
+      <!-- High-priority hazard alert region for immediate screen reader announcement -->
+      <div id="hazard-alert" role="alert" aria-live="assertive" class="sr-only"></div>
+
+      <div class="announcement-box">
+        <p id="status-text" class="announcement-text" role="status" aria-live="polite">
+          Initializing SeeGuide. Point camera forward along your walking path.
+        </p>
+      </div>
+    </section>
+
+    <!-- Camera Viewport & Stream Controls -->
+    <section class="camera-panel" aria-label="Camera Feed">
+      <div class="camera-wrapper">
+        <video id="camera-feed" playsinline autoplay muted width="640" height="480"></video>
+        <canvas id="capture-canvas" width="640" height="480" class="sr-only" aria-hidden="true"></canvas>
+
+        <!-- Walking Corridor Guide Lines (Section 7: Corridor ROI) -->
+        <div class="corridor-guide" aria-hidden="true">
+          <div class="corridor-boundary left"></div>
+          <div class="corridor-boundary right"></div>
+        </div>
+      </div>
+
+      <div class="camera-controls">
+        <button id="btn-camera-toggle" class="btn btn-secondary btn-large" aria-label="Pause or resume camera stream">
+          Pause Camera
+        </button>
+        <button id="btn-voice-toggle" class="btn btn-secondary btn-large" aria-label="Toggle voice command listening">
+          <span id="voice-status-indicator"></span> Voice: <span id="voice-btn-label">Listening</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Primary Operating Modes (Section 3: Walk, Read, Describe) -->
+    <section class="modes-section" aria-label="Operating Modes">
+      <h2 class="section-heading">Operating Modes</h2>
+      <div class="modes-grid">
+        <button id="btn-mode-walk" class="mode-button active" aria-pressed="true">
+          <span class="mode-title">Walk Mode</span>
+          <span class="mode-desc">Approaching obstacles & path blockage</span>
+        </button>
+
+        <button id="btn-mode-read" class="mode-button" aria-pressed="false">
+          <span class="mode-title">Read Mode</span>
+          <span class="mode-desc">Signs, room numbers & door text</span>
+        </button>
+
+        <button id="btn-mode-describe" class="mode-button describe" aria-label="Describe current scene on demand">
+          <span class="mode-title">What's Around Me?</span>
+          <span class="mode-desc">On-demand scene summary</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Human Confirmation Dialog (FR-10 & Rule 4) -->
+    <div id="confirmation-dialog" class="dialog-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="confirm-prompt" aria-describedby="confirm-desc">
+      <div class="dialog-box">
+        <h3 id="confirm-prompt" class="dialog-title">Read the sign aloud?</h3>
+        <p id="confirm-desc" class="dialog-desc">Long text detected in view. Confirm to hear full transcription.</p>
+        <div class="dialog-buttons">
+          <button id="btn-confirm-yes" class="btn btn-primary btn-large">Yes</button>
+          <button id="btn-confirm-no" class="btn btn-secondary btn-large">No</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Agent Decisions & Trace Timeline Viewer (FR-13 & Section 6) -->
+    <section class="trace-section" aria-labelledby="trace-heading">
+      <div class="trace-header">
+        <div class="trace-title-wrap">
+          <h2 id="trace-heading" class="section-heading">Agent Decision Trace</h2>
+          <span id="trace-count-pill" class="trace-count">0 records</span>
+        </div>
+        <div class="trace-actions">
+          <button id="btn-refresh-traces" class="btn btn-secondary btn-small">Refresh</button>
+          <button id="btn-export-traces" class="btn btn-secondary btn-small">Export JSON</button>
+          <button id="btn-delete-session" class="btn btn-danger btn-small">Delete Session</button>
+        </div>
+      </div>
+
+      <div id="trace-list" class="trace-table" role="log" aria-live="polite">
+        <div class="trace-empty">Waiting for camera stream events...</div>
+      </div>
+    </section>
+
+    <!-- Demo Mode for Evaluation -->
+    <section class="demo-section" aria-label="Demo Video Mode">
+      <div class="demo-toggle-row">
+        <div>
+          <h2 class="demo-title">Demo Video Mode</h2>
+          <p class="demo-desc">Upload a pre-recorded benchmark video file to evaluate without live camera.</p>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="demo-switch" aria-label="Enable demo video mode">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <div id="demo-upload-wrapper" class="demo-upload-wrapper" style="display: none;">
+        <input type="file" id="video-file-input" accept="video/*" class="sr-only" aria-label="Select evaluation video file">
+        <button id="btn-select-video" class="btn btn-secondary btn-large" style="width: 100%;">
+          Select Benchmark MP4 File
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
